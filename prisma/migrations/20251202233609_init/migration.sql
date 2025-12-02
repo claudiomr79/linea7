@@ -1,0 +1,8 @@
+-- CreateTable
+CREATE TABLE "Slot" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "number" INTEGER NOT NULL,
+    "side" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'AVAILABLE',
+    "updatedAt" DATETIME NOT NULL
+);

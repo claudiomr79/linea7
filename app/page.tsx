@@ -1,65 +1,113 @@
-import Image from "next/image";
+'use client'
+
+import { useState, useEffect } from 'react'
+import { SlotCard } from '@/components/SlotCard'
+import { motion } from 'framer-motion'
+import { clsx } from 'clsx'
+
+type Slot = {
+  id: number
+  number: number
+  side: string
+  status: string
+}
 
 export default function Home() {
+  const [slots, setSlots] = useState<Slot[]>([])
+  const [activeTab, setActiveTab] = useState<'San Nicolas' | 'Villa Constitucion'>('San Nicolas')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchSlots()
+  }, [])
+
+  const fetchSlots = async () => {
+    try {
+      const res = await fetch('/api/slots')
+      const data = await res.json()
+      setSlots(data)
+    } catch (error) {
+      console.error('Failed to fetch slots', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const toggleSlot = async (id: number, currentStatus: string) => {
+    const newStatus = currentStatus === 'AVAILABLE' ? 'OCCUPIED' : 'AVAILABLE'
+    
+    // Optimistic update
+    setSlots(slots.map(s => s.id === id ? { ...s, status: newStatus } : s))
+
+    try {
+      await fetch(`/api/slots/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      })
+    } catch (error) {
+      console.error('Failed to update slot', error)
+      // Revert on error
+      fetchSlots()
+    }
+  }
+
+  const filteredSlots = slots.filter(s => s.side === activeTab)
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className="min-h-screen bg-gray-50 pb-20">
+      <header className="sticky top-0 z-10 bg-white px-4 py-4 shadow-sm">
+        <h1 className="text-center text-xl font-bold text-gray-900">Control de Casilleros</h1>
+      </header>
+
+      <div className="px-4 py-6">
+        {/* Tabs */}
+        <div className="mb-6 flex rounded-xl bg-gray-200 p-1">
+          <button
+            onClick={() => setActiveTab('San Nicolas')}
+            className={clsx(
+              'flex-1 rounded-lg py-2.5 text-sm font-medium transition-all',
+              activeTab === 'San Nicolas'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
+            )}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            San Nicolás
+          </button>
+          <button
+            onClick={() => setActiveTab('Villa Constitucion')}
+            className={clsx(
+              'flex-1 rounded-lg py-2.5 text-sm font-medium transition-all',
+              activeTab === 'Villa Constitucion'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
+            )}
           >
-            Documentation
-          </a>
+            Villa Constitución
+          </button>
         </div>
-      </main>
-    </div>
-  );
+
+        {/* Grid */}
+        {loading ? (
+          <div className="flex h-64 items-center justify-center">
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
+          </div>
+        ) : (
+          <motion.div
+            layout
+            className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4"
+          >
+            {filteredSlots.map((slot) => (
+              <SlotCard
+                key={slot.id}
+                number={slot.number}
+                status={slot.status}
+                onClick={() => toggleSlot(slot.id, slot.status)}
+              />
+            ))}
+          </motion.div>
+        )}
+      </div>
+    </main>
+  )
 }
